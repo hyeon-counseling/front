@@ -129,6 +129,19 @@ export default function CheckoutPage() {
     router.push(`/checkout/success?${q}`);
   };
 
+  // 관리자·테스터 — 이 주문만 테스트/실제 결제로 (결제창을 그 키로 다시 그린다)
+  const switchKeyMode = async (mode: "test" | "live") => {
+    if (!order) return;
+    setBusy(true);
+    setError("");
+    const res = await apiRequest<CheckoutOrder>(`/api/payments/orders/${order.orderId}/key-mode`, { method: "POST", body: JSON.stringify({ mode }) });
+    setBusy(false);
+    if (res.ok && res.data) {
+      setTossReady(false);
+      setOrder(res.data);
+    } else setError(res.message || "바꾸지 못했어요.");
+  };
+
   const claimFree = () => {
     if (!order) return;
     proceeding.current = true;
@@ -235,7 +248,30 @@ export default function CheckoutPage() {
             </div>
           </>
         ) : order.checkout.mode === "toss" ? (
-          <TossWidget ref={toss} clientKey={order.checkout.clientKey} customerKey={order.checkout.customerKey} amount={order.amount} onReady={setTossReady} />
+          <>
+            {/* 관리자·테스터 전용 (사이트가 운영 모드일 때만 서버가 보내 줌) — 손님에게는 아무것도 보이지 않는다 */}
+            {order.testChoice && (
+              <div className="mt-6 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <p className="font-semibold">관리자·테스터에게만 보여요</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(["live", "test"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      disabled={busy || order.testChoice?.keyMode === m}
+                      aria-pressed={order.testChoice?.keyMode === m}
+                      onClick={() => switchKeyMode(m)}
+                      className={`h-9 cursor-pointer rounded-lg px-3 font-semibold disabled:cursor-default ${order.testChoice?.keyMode === m ? "bg-amber-600 text-white" : "bg-white text-amber-900"}`}
+                    >
+                      {m === "test" ? "테스트 결제로 진행" : "실제 결제로 진행"}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-xs">테스트 결제는 실제 돈이 나가지 않고, 관리자 화면에 「테스트」로 남아 매출에서 빠져요.</p>
+              </div>
+            )}
+            <TossWidget key={order.checkout.clientKey} ref={toss} clientKey={order.checkout.clientKey} customerKey={order.checkout.customerKey} amount={order.amount} onReady={setTossReady} />
+          </>
         ) : null}
 
         <label className="mt-8 flex cursor-pointer items-start gap-3 text-sm text-[var(--foreground-muted)]">
