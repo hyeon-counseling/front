@@ -28,7 +28,9 @@ export interface OrderSummary {
 }
 
 export interface CheckoutOrder extends OrderSummary {
-  checkout: { mode: "mock"; methods: string[] } | { mode: "toss"; clientKey: string; customerKey: string; orderName: string };
+  checkout: { mode: "mock"; methods: string[] } | { mode: "toss"; clientKey: string; customerKey: string; orderName: string; keyMode?: "test" | "live" };
+  /** 관리자·테스터에게만 (사이트가 운영(라이브)일 때) — 이 주문을 테스트 결제/실제 결제로 고르기. 손님은 null */
+  testChoice?: { keyMode: "test" | "live" } | null;
 }
 
 export const METHOD_LABEL: Record<string, string> = {
